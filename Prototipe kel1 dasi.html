@@ -1,0 +1,1795 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Klinik Sehat Sentosa — Prototipe Interaktif Sistem Informasi Klinik</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    .fade-in { animation: fadeIn 0.22s ease-out; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .step-pill-active {
+      background: linear-gradient(135deg, #0d9488 0%, #0f766e 100%);
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(13, 148, 136, 0.25);
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- Top Navigation & 5-Page Flow Stepper -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex flex-wrap items-center justify-between gap-3 py-3">
+        <!-- Brand -->
+        <button id="brandBtn" class="flex items-center gap-2.5 text-left group">
+          <div class="w-9 h-9 rounded-xl bg-teal-600 text-white flex items-center justify-center shadow-sm group-hover:bg-teal-700 transition">
+            <i data-lucide="heart-pulse" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <div class="text-sm font-bold text-slate-900 leading-tight">Klinik Sehat Sentosa</div>
+            <div class="text-[11px] text-slate-500">Sistem Informasi Klinik (3NF &amp; UML)</div>
+          </div>
+        </button>
+
+        <!-- 5-Page Flow Stepper -->
+        <nav id="mainNav" class="flex items-center gap-1.5 overflow-x-auto py-1 max-w-full" aria-label="Navigasi 5 Halaman">
+          <button data-page="beranda" class="nav-step px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition flex items-center gap-1.5">
+            <span class="opacity-75">01</span> Beranda
+          </button>
+          <span class="text-slate-300 text-xs hidden sm:inline">→</span>
+          <button data-page="autentikasi" class="nav-step px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition flex items-center gap-1.5">
+            <span class="opacity-75">02</span> Autentikasi
+          </button>
+          <span class="text-slate-300 text-xs hidden sm:inline">→</span>
+          <button data-page="fitur" class="nav-step px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition flex items-center gap-1.5">
+            <span class="opacity-75">03</span> Fitur Inti
+          </button>
+          <span class="text-slate-300 text-xs hidden sm:inline">→</span>
+          <button data-page="formulir" class="nav-step px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition flex items-center gap-1.5">
+            <span class="opacity-75">04</span> Formulir Input
+          </button>
+          <span class="text-slate-300 text-xs hidden sm:inline">→</span>
+          <button data-page="dasbor" class="nav-step px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition flex items-center gap-1.5">
+            <span class="opacity-75">05</span> Dasbor Output
+          </button>
+        </nav>
+
+        <!-- Active User Pill -->
+        <div id="userStatusArea" class="flex items-center gap-2"></div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main id="appMain" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6"></main>
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm"></div>
+
+  <!-- Receipt / Modal Container -->
+  <div id="modalOverlay" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div id="modalBox" class="bg-white rounded-2xl shadow-xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6"></div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. IN-MEMORY DATABASE (Berdasarkan Skema Relasional 3NF - 7 Tabel ERD)
+    // =========================================================================
+    const DB = {
+      POLI: [
+        { Kode_Poli: 'POL-01', Nama_Poli: 'Poli Umum', Ruangan: 'Ruang 101', Jadwal: '08:00 - 15:00', Deskripsi: 'Pemeriksaan kesehatan umum, konsultasi gejala awal, dan surat rujukan.' },
+        { Kode_Poli: 'POL-02', Nama_Poli: 'Poli Gigi', Ruangan: 'Ruang 102', Jadwal: '09:00 - 16:00', Deskripsi: 'Perawatan gigi, pembersihan karang, tambal, dan pencabutan.' },
+        { Kode_Poli: 'POL-03', Nama_Poli: 'Poli Anak', Ruangan: 'Ruang 103', Jadwal: '08:30 - 14:00', Deskripsi: 'Pemeriksaan tumbuh kembang anak, imunisasi, dan keluhan pediatrik.' }
+      ],
+      DOKTER: [
+        { ID_Dokter: 'DOK-01', Nama_Dokter: 'dr. Andi Pratama', Spesialisasi: 'Dokter Umum', No_HP: '081234567801', Kode_Poli: 'POL-01' },
+        { ID_Dokter: 'DOK-02', Nama_Dokter: 'drg. Clara Wijaya', Spesialisasi: 'Dokter Gigi', No_HP: '081234567802', Kode_Poli: 'POL-02' },
+        { ID_Dokter: 'DOK-03', Nama_Dokter: 'dr. Hendra Kusuma, Sp.A', Spesialisasi: 'Spesialis Anak', No_HP: '081234567803', Kode_Poli: 'POL-03' }
+      ],
+      PETUGAS: [
+        { ID_Petugas: 'PTG-01', Nama_Petugas: 'Siti Rahma', Shift: 'Pagi (07:30 - 14:30)', Peran: 'Petugas Administrasi' },
+        { ID_Petugas: 'APT-01', Nama_Petugas: 'apt. Budi Santoso, S.Farm', Shift: 'Pagi (08:00 - 15:00)', Peran: 'Apoteker' }
+      ],
+      PASIEN: [
+        { No_RM: 'RM-2026-001', NIK: '7171011205950001', Nama_Pasien: 'Budi Hartono', Tgl_Lahir: '1995-05-12', Alamat: 'Jl. Sam Ratulangi No. 45, Manado', No_HP: '081345678901' },
+        { No_RM: 'RM-2026-002', NIK: '7171022408980002', Nama_Pasien: 'Meiske Sondakh', Tgl_Lahir: '1998-08-24', Alamat: 'Jl. Pierre Tendean No. 12, Manado', No_HP: '085240112233' },
+        { No_RM: 'RM-2026-003', NIK: '7171030511180003', Nama_Pasien: 'Rafael Moniaga', Tgl_Lahir: '2018-11-05', Alamat: 'Jl. Bethesda No. 88, Manado', No_HP: '081143221100' }
+      ],
+      OBAT: [
+        { Kode_Obat: 'OBT-001', Nama_Obat: 'Paracetamol 500mg', Satuan: 'Strip', Harga_Satuan: 12000, Stok: 45 },
+        { Kode_Obat: 'OBT-002', Nama_Obat: 'Amoxicillin 500mg', Satuan: 'Strip', Harga_Satuan: 25000, Stok: 12 },
+        { Kode_Obat: 'OBT-003', Nama_Obat: 'Asam Mefenamat 500mg', Satuan: 'Strip', Harga_Satuan: 18000, Stok: 28 },
+        { Kode_Obat: 'OBT-004', Nama_Obat: 'Sirup Paracetamol Anak', Satuan: 'Botol', Harga_Satuan: 32000, Stok: 8 },
+        { Kode_Obat: 'OBT-005', Nama_Obat: 'Vitamin C 500mg', Satuan: 'Strip', Harga_Satuan: 15000, Stok: 60 }
+      ],
+      KUNJUNGAN: [
+        {
+          ID_Kunjungan: 'KNJ-2026-001',
+          No_Antrean: 'A-001',
+          No_RM: 'RM-2026-001',
+          ID_Dokter: 'DOK-01',
+          ID_Petugas: 'PTG-01',
+          Tgl_Kunjungan: '2026-12-05',
+          Keluhan: 'Demam tinggi sejak 2 hari dan sakit kepala',
+          Diagnosa: 'Observasi Febris / Demam Akut',
+          Biaya_Periksa: 75000,
+          Status: 'Lunas',
+          Metode_Bayar: 'Tunai',
+          No_Jaminan: ''
+        },
+        {
+          ID_Kunjungan: 'KNJ-2026-002',
+          No_Antrean: 'B-001',
+          No_RM: 'RM-2026-002',
+          ID_Dokter: 'DOK-02',
+          ID_Petugas: 'PTG-01',
+          Tgl_Kunjungan: '2026-12-05',
+          Keluhan: 'Nyeri pada gigi geraham kanan bawah saat mengunyah',
+          Diagnosa: 'Pulpitis Reversibel',
+          Biaya_Periksa: 120000,
+          Status: 'Siap Bayar',
+          Metode_Bayar: '',
+          No_Jaminan: ''
+        },
+        {
+          ID_Kunjungan: 'KNJ-2026-003',
+          No_Antrean: 'C-001',
+          No_RM: 'RM-2026-003',
+          ID_Dokter: 'DOK-03',
+          ID_Petugas: 'PTG-01',
+          Tgl_Kunjungan: '2026-12-05',
+          Keluhan: 'Batuk berdahak dan nafsu makan menurun',
+          Diagnosa: '',
+          Biaya_Periksa: 0,
+          Status: 'Menunggu Periksa',
+          Metode_Bayar: '',
+          No_Jaminan: ''
+        }
+      ],
+      DETAIL_RESEP: [
+        { ID_Kunjungan: 'KNJ-2026-001', Kode_Obat: 'OBT-001', Jumlah: 1, Aturan_Pakai: '3x1 Sesudah Makan', Status_Resep: 'Selesai Disiapkan' },
+        { ID_Kunjungan: 'KNJ-2026-001', Kode_Obat: 'OBT-005', Jumlah: 1, Aturan_Pakai: '1x1 Pagi Hari', Status_Resep: 'Selesai Disiapkan' },
+        { ID_Kunjungan: 'KNJ-2026-002', Kode_Obat: 'OBT-003', Jumlah: 1, Aturan_Pakai: '3x1 Bila Nyeri', Status_Resep: 'Menunggu Farmasi' }
+      ]
+    };
+
+    const STORAGE_KEY = 'klinik_sehat_sentosa_db_v1';
+    const DEFAULT_DB_SNAPSHOT = JSON.stringify(DB);
+
+    function loadDBFromStorage() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.PASIEN) && Array.isArray(parsed.KUNJUNGAN)) {
+          Object.keys(DB).forEach(k => {
+            if (Array.isArray(parsed[k])) DB[k] = parsed[k];
+          });
+        }
+      } catch (e) { /* fallback to in-memory */ }
+    }
+
+    function saveDBToStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(DB));
+      } catch (e) { /* ignore storage quota/sandbox errors */ }
+    }
+
+    function resetDemoDB() {
+      try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+      const fresh = JSON.parse(DEFAULT_DB_SNAPSHOT);
+      Object.keys(DB).forEach(k => { DB[k] = fresh[k]; });
+      showToast('Data demo berhasil dikembalikan ke kondisi awal.', 'info');
+      renderApp();
+    }
+
+    loadDBFromStorage();
+
+    const DEMO_ACCOUNTS = [
+      { id: 'PTG-01', pass: 'klinik123', role: 'Petugas Administrasi', name: 'Siti Rahma', meta: 'Shift Pagi (07:30 - 14:30)', badgeClass: 'bg-teal-100 text-teal-800' },
+      { id: 'DOK-01', pass: 'dokter123', role: 'Dokter', name: 'dr. Andi Pratama', meta: 'Poli Umum — Ruang 101', badgeClass: 'bg-blue-100 text-blue-800' },
+      { id: 'APT-01', pass: 'apotek123', role: 'Apoteker', name: 'apt. Budi Santoso, S.Farm', meta: 'Instalasi Farmasi', badgeClass: 'bg-amber-100 text-amber-800' },
+      { id: 'RM-2026-001', pass: 'pasien123', role: 'Pasien', name: 'Budi Hartono', meta: 'No. RM: RM-2026-001', badgeClass: 'bg-purple-100 text-purple-800' }
+    ];
+
+    // =========================================================================
+    // 2. APPLICATION STATE
+    // =========================================================================
+    const state = {
+      currentPage: 'beranda', // 'beranda' | 'autentikasi' | 'fitur' | 'formulir' | 'dasbor'
+      user: null,
+      activeFormTab: 'pendaftaran', // 'pendaftaran' | 'pemeriksaan' | 'pembayaran'
+      selectedKunjunganForForm: '',
+      riwayatSearch: '',
+      dasborFilterPoli: 'ALL',
+      dasborFilterStatus: 'ALL',
+      // Draft state for Tab A (Pendaftaran)
+      regForm: {
+        nikOrRm: '',
+        foundPatient: null,
+        isNewPatient: false,
+        nama: '',
+        tglLahir: '',
+        alamat: '',
+        noHp: '',
+        kodePoli: 'POL-01',
+        keluhan: ''
+      },
+      // Draft state for Tab B (Pemeriksaan & Resep)
+      examForm: {
+        idKunjungan: '',
+        diagnosa: '',
+        biayaPeriksa: '75000',
+        resepItems: [] // [{ Kode_Obat, Jumlah, Aturan_Pakai }]
+      },
+      // Draft state for Tab C (Pembayaran)
+      payForm: {
+        idKunjungan: '',
+        isBpjs: false,
+        noJaminan: '',
+        metode: 'Tunai'
+      }
+    };
+
+    let chartPoliInstance = null;
+    let chartRevenueInstance = null;
+
+    // =========================================================================
+    // 3. HELPERS
+    // =========================================================================
+    const formatRp = (num) => 'Rp ' + Number(num || 0).toLocaleString('id-ID');
+
+    const getPatient = (noRm) => DB.PASIEN.find(p => p.No_RM === noRm);
+    const getDoctor = (idDok) => DB.DOKTER.find(d => d.ID_Dokter === idDok);
+    const getPoliByDoctor = (idDok) => {
+      const d = getDoctor(idDok);
+      return d ? DB.POLI.find(p => p.Kode_Poli === d.Kode_Poli) : null;
+    };
+    const getObat = (kode) => DB.OBAT.find(o => o.Kode_Obat === kode);
+
+    const getVisitMedTotal = (idKunjungan) => {
+      return DB.DETAIL_RESEP
+        .filter(r => r.ID_Kunjungan === idKunjungan)
+        .reduce((sum, r) => {
+          const o = getObat(r.Kode_Obat);
+          return sum + (o ? o.Harga_Satuan * r.Jumlah : 0);
+        }, 0);
+    };
+
+    const getVisitGrandTotal = (k) => {
+      if (k.Metode_Bayar === 'BPJS / Asuransi') return 0;
+      return Number(k.Biaya_Periksa || 0) + getVisitMedTotal(k.ID_Kunjungan);
+    };
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const colors = {
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-rose-600 text-white',
+        warning: 'bg-amber-500 text-white',
+        info: 'bg-slate-800 text-white'
+      };
+      const el = document.createElement('div');
+      el.className = `${colors[type] || colors.info} px-4 py-3 rounded-xl shadow-lg text-xs font-medium flex items-center gap-2 fade-in`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s';
+        setTimeout(() => el.remove(), 260);
+      }, 3200);
+    }
+
+    function openModal(html) {
+      const overlay = document.getElementById('modalOverlay');
+      const box = document.getElementById('modalBox');
+      box.innerHTML = html;
+      overlay.classList.remove('hidden');
+      overlay.classList.add('flex');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function closeModal() {
+      const overlay = document.getElementById('modalOverlay');
+      overlay.classList.add('hidden');
+      overlay.classList.remove('flex');
+    }
+
+    document.getElementById('modalOverlay').addEventListener('click', (e) => {
+      if (e.target.id === 'modalOverlay') closeModal();
+    });
+
+    function navigateTo(page, options = {}) {
+      const protectedPages = ['fitur', 'formulir', 'dasbor'];
+      if (protectedPages.includes(page) && !state.user) {
+        showToast('Silakan masuk terlebih dahulu pada Halaman 02 (Autentikasi).', 'warning');
+        state.currentPage = 'autentikasi';
+        renderApp();
+        return;
+      }
+      if (options.formTab) state.activeFormTab = options.formTab;
+      if (options.kunjunganId) {
+        if (state.activeFormTab === 'pemeriksaan') state.examForm.idKunjungan = options.kunjunganId;
+        if (state.activeFormTab === 'pembayaran') state.payForm.idKunjungan = options.kunjunganId;
+      }
+      state.currentPage = page;
+      renderApp();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // =========================================================================
+    // 4. HEADER & NAVIGATION RENDERER
+    // =========================================================================
+    function renderHeader() {
+      const navButtons = document.querySelectorAll('.nav-step');
+      navButtons.forEach(btn => {
+        const page = btn.dataset.page;
+        if (page === state.currentPage) {
+          btn.className = 'nav-step px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition flex items-center gap-1.5 step-pill-active';
+        } else {
+          btn.className = 'nav-step px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition flex items-center gap-1.5 text-slate-600 hover:bg-slate-100';
+        }
+      });
+
+      const userArea = document.getElementById('userStatusArea');
+      if (state.user) {
+        userArea.innerHTML = `
+          <div class="flex items-center gap-2 bg-slate-100 px-3 py-1.5 rounded-xl">
+            <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold ${state.user.badgeClass}">${state.user.role}</span>
+            <span class="text-xs font-semibold text-slate-700 hidden md:inline">${state.user.name}</span>
+            <button id="logoutBtn" class="ml-1 text-slate-400 hover:text-rose-600 transition" title="Keluar">
+              <i data-lucide="log-out" class="w-4 h-4"></i>
+            </button>
+          </div>
+        `;
+        document.getElementById('logoutBtn').addEventListener('click', () => {
+          state.user = null;
+          showToast('Anda telah keluar dari sistem.', 'info');
+          navigateTo('beranda');
+        });
+      } else {
+        userArea.innerHTML = `
+          <button id="headerLoginBtn" class="px-3.5 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold transition flex items-center gap-1.5">
+            <i data-lucide="log-in" class="w-3.5 h-3.5"></i> Masuk Akun
+          </button>
+        `;
+        document.getElementById('headerLoginBtn').addEventListener('click', () => navigateTo('autentikasi'));
+      }
+    }
+
+    // =========================================================================
+    // 5. HALAMAN 01 — BERANDA (Ringkasan Layanan Utama)
+    // =========================================================================
+    function renderBeranda() {
+      const totalMenunggu = DB.KUNJUNGAN.filter(k => k.Status === 'Menunggu Periksa').length;
+      const totalSiapBayar = DB.KUNJUNGAN.filter(k => k.Status === 'Siap Bayar').length;
+      const totalLunas = DB.KUNJUNGAN.filter(k => k.Status === 'Lunas').length;
+
+      return `
+        <div class="space-y-6">
+          <!-- Hero Banner -->
+          <section class="bg-gradient-to-br from-teal-700 via-teal-600 to-emerald-600 rounded-3xl p-6 sm:p-10 text-white shadow-lg relative overflow-hidden">
+            <div class="max-w-3xl relative z-10">
+              <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 text-teal-50 text-xs font-semibold mb-4">
+                <i data-lucide="shield-check" class="w-3.5 h-3.5"></i> Halaman 01 · Beranda Layanan Klinik
+              </span>
+              <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight leading-tight">
+                Digitalisasi Layanan Rawat Jalan Klinik Sehat Sentosa
+              </h1>
+              <p class="mt-3 text-teal-50 text-sm sm:text-base leading-relaxed">
+                Prototipe terintegrasi mulai dari pendaftaran kunjungan pasien, pencatatan rekam medis &amp; resep dokter, pengelolaan stok obat farmasi, hingga perhitungan biaya dan cetak kuitansi kasir.
+              </p>
+              <div class="mt-6 flex flex-wrap gap-3">
+                <button id="heroStartBtn" class="px-5 py-2.5 rounded-xl bg-white text-teal-700 font-bold text-sm hover:bg-teal-50 transition shadow-sm flex items-center gap-2">
+                  Mulai Alur: Masuk Akun (Halaman 02) <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                </button>
+                ${state.user ? `
+                  <button id="heroDashBtn" class="px-5 py-2.5 rounded-xl bg-teal-800/60 hover:bg-teal-800 text-white font-semibold text-sm transition flex items-center gap-2">
+                    Ke Fitur Inti (Halaman 03)
+                  </button>
+                ` : ''}
+              </div>
+            </div>
+          </section>
+
+          <!-- Live Queue Summary -->
+          <section class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 flex items-center gap-4">
+              <div class="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+                <i data-lucide="clock" class="w-6 h-6"></i>
+              </div>
+              <div>
+                <div class="text-2xl font-extrabold text-slate-900">${totalMenunggu}</div>
+                <div class="text-xs font-medium text-slate-500">Antrean Menunggu Periksa</div>
+              </div>
+            </div>
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 flex items-center gap-4">
+              <div class="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                <i data-lucide="receipt" class="w-6 h-6"></i>
+              </div>
+              <div>
+                <div class="text-2xl font-extrabold text-slate-900">${totalSiapBayar}</div>
+                <div class="text-xs font-medium text-slate-500">Menunggu Pembayaran Kasir</div>
+              </div>
+            </div>
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 flex items-center gap-4">
+              <div class="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                <i data-lucide="check-circle-2" class="w-6 h-6"></i>
+              </div>
+              <div>
+                <div class="text-2xl font-extrabold text-slate-900">${totalLunas}</div>
+                <div class="text-xs font-medium text-slate-500">Kunjungan Selesai &amp; Lunas</div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Layanan Poli & Dokter Bertugas -->
+          <section>
+            <div class="flex items-center justify-between mb-4">
+              <div>
+                <h2 class="text-lg font-bold text-slate-900">Ringkasan Layanan Poli &amp; Dokter Hari Ini</h2>
+                <p class="text-xs text-slate-500">Data langsung dari entitas <code class="bg-slate-100 px-1.5 py-0.5 rounded">POLI</code> dan <code class="bg-slate-100 px-1.5 py-0.5 rounded">DOKTER</code></p>
+              </div>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+              ${DB.POLI.map(poli => {
+                const dok = DB.DOKTER.find(d => d.Kode_Poli === poli.Kode_Poli);
+                return `
+                  <div class="bg-white rounded-2xl p-5 border border-slate-200 hover:border-teal-300 transition flex flex-col justify-between">
+                    <div>
+                      <div class="flex items-center justify-between gap-2 mb-3">
+                        <span class="px-2.5 py-1 rounded-lg bg-teal-50 text-teal-700 text-xs font-bold">${poli.Kode_Poli} · ${poli.Ruangan}</span>
+                        <span class="text-xs font-medium text-emerald-600 flex items-center gap-1">
+                          <span class="w-2 h-2 rounded-full bg-emerald-500"></span> Buka
+                        </span>
+                      </div>
+                      <h3 class="text-base font-bold text-slate-900">${poli.Nama_Poli}</h3>
+                      <p class="text-xs text-slate-500 mt-1.5 leading-relaxed">${poli.Deskripsi}</p>
+                    </div>
+                    <div class="mt-4 pt-4 border-t border-slate-100 flex items-center justify-between text-xs">
+                      <div>
+                        <div class="font-semibold text-slate-800">${dok ? dok.Nama_Dokter : '-'}</div>
+                        <div class="text-slate-400">Jam: ${poli.Jadwal}</div>
+                      </div>
+                      <i data-lucide="stethoscope" class="w-5 h-5 text-teal-600"></i>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </section>
+
+          <!-- 4 Aktor Sistem -->
+          <section class="bg-white rounded-2xl p-6 border border-slate-200">
+            <h2 class="text-base font-bold text-slate-900 mb-3">Alur 4 Aktor Terhubung (Use Case Diagram)</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
+                <div class="font-bold text-teal-700 mb-1">1. Petugas Administrasi</div>
+                <p class="text-slate-600">Validasi data pasien, daftar kunjungan, &amp; proses pembayaran kasir.</p>
+              </div>
+              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
+                <div class="font-bold text-blue-700 mb-1">2. Dokter</div>
+                <p class="text-slate-600">Catat hasil pemeriksaan, diagnosa, dan resep obat elektronik.</p>
+              </div>
+              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
+                <div class="font-bold text-amber-700 mb-1">3. Apoteker</div>
+                <p class="text-slate-600">Kelola resep masuk, konfirmasi penyerahan, &amp; pantau stok obat.</p>
+              </div>
+              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
+                <div class="font-bold text-purple-700 mb-1">4. Pasien</div>
+                <p class="text-slate-600">Pantau status antrean kunjungan dan lihat riwayat medis.</p>
+              </div>
+            </div>
+          </section>
+        </div>
+      `;
+    }
+
+    function bindBeranda() {
+      document.getElementById('heroStartBtn')?.addEventListener('click', () => navigateTo('autentikasi'));
+      document.getElementById('heroDashBtn')?.addEventListener('click', () => navigateTo('fitur'));
+    }
+
+    // =========================================================================
+    // 6. HALAMAN 02 — AUTENTIKASI (Masuk Akun Tervalidasi Multi-Role)
+    // =========================================================================
+    function renderAutentikasi() {
+      return `
+        <div class="max-w-4xl mx-auto grid grid-cols-1 md:grid-cols-5 gap-6">
+          <!-- Login Form -->
+          <div class="md:col-span-3 bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm">
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 text-amber-700 text-xs font-semibold mb-3">
+              <i data-lucide="lock" class="w-3.5 h-3.5"></i> Halaman 02 · Autentikasi Tervalidasi
+            </span>
+            <h1 class="text-2xl font-extrabold text-slate-900">Masuk ke Sistem Klinik</h1>
+            <p class="text-xs text-slate-500 mt-1">Gunakan ID Petugas / ID Dokter / No. RM Pasien dan kata sandi tervalidasi.</p>
+
+            <form id="loginForm" class="mt-6 space-y-4" novalidate>
+              <div>
+                <label for="loginId" class="block text-xs font-semibold text-slate-700 mb-1.5">ID Akun / No. Rekam Medis</label>
+                <input id="loginId" type="text" placeholder="Contoh: PTG-01, DOK-01, APT-01, atau RM-2026-001"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500" />
+                <p id="loginIdErr" class="text-[11px] text-rose-600 mt-1 hidden"></p>
+              </div>
+
+              <div>
+                <label for="loginPass" class="block text-xs font-semibold text-slate-700 mb-1.5">Kata Sandi</label>
+                <input id="loginPass" type="password" placeholder="Masukkan kata sandi"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500" />
+                <p id="loginPassErr" class="text-[11px] text-rose-600 mt-1 hidden"></p>
+              </div>
+
+              <div id="loginGeneralErr" class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 hidden"></div>
+
+              <button type="submit" class="w-full py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-sm transition shadow-sm flex items-center justify-center gap-2">
+                <i data-lucide="log-in" class="w-4 h-4"></i> Validasi &amp; Masuk ke Fitur Inti
+              </button>
+            </form>
+          </div>
+
+          <!-- Quick Demo Role Switcher -->
+          <div class="md:col-span-2 bg-slate-900 text-white rounded-3xl p-6 flex flex-col justify-between">
+            <div>
+              <h2 class="text-sm font-bold text-teal-300 uppercase tracking-wider">Akun Demo Multi-Role</h2>
+              <p class="text-xs text-slate-300 mt-1 leading-relaxed">
+                Klik salah satu peran di bawah untuk mengisi kredensial otomatis dan menguji alur masing-masing aktor:
+              </p>
+
+              <div class="mt-4 space-y-2.5">
+                ${DEMO_ACCOUNTS.map(acc => `
+                  <button type="button" data-demo-id="${acc.id}" data-demo-pass="${acc.pass}"
+                    class="demo-acc-btn w-full text-left p-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 transition">
+                    <div class="flex items-center justify-between">
+                      <span class="text-xs font-bold text-white">${acc.role}</span>
+                      <span class="text-[11px] font-mono text-teal-300">${acc.id}</span>
+                    </div>
+                    <div class="text-[11px] text-slate-400 mt-0.5">${acc.name} · ${acc.meta}</div>
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+            <div class="mt-5 pt-4 border-t border-slate-800 text-[11px] text-slate-400">
+              Validasi autentikasi memeriksa kecocokan ID pengguna, panjang sandi minimal 6 karakter, dan peran aktif.
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function bindAutentikasi() {
+      document.querySelectorAll('.demo-acc-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.getElementById('loginId').value = btn.dataset.demoId;
+          document.getElementById('loginPass').value = btn.dataset.demoPass;
+          document.getElementById('loginIdErr').classList.add('hidden');
+          document.getElementById('loginPassErr').classList.add('hidden');
+          document.getElementById('loginGeneralErr').classList.add('hidden');
+          showToast(`Kredensial ${btn.dataset.demoId} diisikan. Klik Masuk untuk lanjut.`, 'info');
+        });
+      });
+
+      document.getElementById('loginForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const idVal = document.getElementById('loginId').value.trim().toUpperCase();
+        const passVal = document.getElementById('loginPass').value;
+
+        const idErr = document.getElementById('loginIdErr');
+        const passErr = document.getElementById('loginPassErr');
+        const genErr = document.getElementById('loginGeneralErr');
+
+        idErr.classList.add('hidden');
+        passErr.classList.add('hidden');
+        genErr.classList.add('hidden');
+
+        let valid = true;
+        if (!idVal) {
+          idErr.textContent = 'ID Akun / No. RM wajib diisi.';
+          idErr.classList.remove('hidden');
+          valid = false;
+        }
+        if (!passVal || passVal.length < 6) {
+          passErr.textContent = 'Kata sandi minimal 6 karakter.';
+          passErr.classList.remove('hidden');
+          valid = false;
+        }
+        if (!valid) return;
+
+        const match = DEMO_ACCOUNTS.find(a => a.id.toUpperCase() === idVal && a.pass === passVal);
+        if (!match) {
+          genErr.textContent = 'ID atau kata sandi tidak valid. Silakan pilih salah satu Akun Demo di panel kanan.';
+          genErr.classList.remove('hidden');
+          return;
+        }
+
+        state.user = match;
+        // Set default form tab based on role
+        if (match.role === 'Dokter') state.activeFormTab = 'pemeriksaan';
+        else state.activeFormTab = 'pendaftaran';
+
+        showToast(`Selamat datang, ${match.name} (${match.role})!`, 'success');
+        navigateTo('fitur');
+      });
+    }
+
+    // =========================================================================
+    // 7. HALAMAN 03 — FITUR INTI (Navigasi Fungsi Utama & Workspace)
+    // =========================================================================
+    function renderFiturInti() {
+      const role = state.user.role;
+      const filteredHistory = DB.KUNJUNGAN.filter(k => {
+        const p = getPatient(k.No_RM);
+        const q = state.riwayatSearch.trim().toLowerCase();
+        if (role === 'Pasien') return k.No_RM === state.user.id;
+        if (!q) return true;
+        return (
+          k.No_RM.toLowerCase().includes(q) ||
+          k.ID_Kunjungan.toLowerCase().includes(q) ||
+          (p && p.Nama_Pasien.toLowerCase().includes(q))
+        );
+      });
+
+      return `
+        <div class="space-y-6">
+          <!-- Role Header & Quick Role Switch -->
+          <div class="bg-white rounded-2xl p-5 border border-slate-200 flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-teal-50 text-teal-700 text-xs font-semibold mb-1.5">
+                Halaman 03 · Fitur Inti
+              </span>
+              <h1 class="text-xl font-extrabold text-slate-900">Navigasi Fungsi Utama — ${role}</h1>
+              <p class="text-xs text-slate-500">${state.user.name} · ${state.user.meta}</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-xs text-slate-500 mr-1">Ganti Peran Cepat:</span>
+              ${DEMO_ACCOUNTS.map(acc => `
+                <button data-switch-role="${acc.id}" class="quick-role-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition ${acc.id === state.user.id ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'}">
+                  ${acc.role.split(' ')[0]}
+                </button>
+              `).join('')}
+            </div>
+          </div>
+
+          <!-- Action Shortcut Cards (Connected to Halaman 04 & 05) -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <button data-goto-form="pendaftaran" class="goto-form-btn text-left bg-white hover:border-teal-400 border border-slate-200 rounded-2xl p-5 transition group">
+              <div class="w-10 h-10 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center mb-3 group-hover:bg-teal-600 group-hover:text-white transition">
+                <i data-lucide="user-plus" class="w-5 h-5"></i>
+              </div>
+              <div class="text-sm font-bold text-slate-900">Daftar Kunjungan</div>
+              <p class="text-xs text-slate-500 mt-1">Validasi NIK/No. RM &amp; buat nomor antrean poli.</p>
+              <div class="mt-3 text-[11px] font-semibold text-teal-600">Buka Formulir →</div>
+            </button>
+
+            <button data-goto-form="pemeriksaan" class="goto-form-btn text-left bg-white hover:border-blue-400 border border-slate-200 rounded-2xl p-5 transition group">
+              <div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center mb-3 group-hover:bg-blue-600 group-hover:text-white transition">
+                <i data-lucide="clipboard-plus" class="w-5 h-5"></i>
+              </div>
+              <div class="text-sm font-bold text-slate-900">Catat Pemeriksaan &amp; Resep</div>
+              <p class="text-xs text-slate-500 mt-1">Input diagnosa dokter &amp; detail resep obat.</p>
+              <div class="mt-3 text-[11px] font-semibold text-blue-600">Buka Formulir →</div>
+            </button>
+
+            <button data-goto-form="pembayaran" class="goto-form-btn text-left bg-white hover:border-emerald-400 border border-slate-200 rounded-2xl p-5 transition group">
+              <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center mb-3 group-hover:bg-emerald-600 group-hover:text-white transition">
+                <i data-lucide="credit-card" class="w-5 h-5"></i>
+              </div>
+              <div class="text-sm font-bold text-slate-900">Proses Pembayaran</div>
+              <p class="text-xs text-slate-500 mt-1">Hitung biaya periksa + obat &amp; cetak kuitansi.</p>
+              <div class="mt-3 text-[11px] font-semibold text-emerald-600">Buka Formulir →</div>
+            </button>
+
+            <button id="gotoDasborCard" class="text-left bg-slate-900 hover:bg-slate-800 text-white rounded-2xl p-5 transition">
+              <div class="w-10 h-10 rounded-xl bg-white/10 text-teal-300 flex items-center justify-center mb-3">
+                <i data-lucide="bar-chart-3" class="w-5 h-5"></i>
+              </div>
+              <div class="text-sm font-bold">Dasbor Output</div>
+              <p class="text-xs text-slate-300 mt-1">Lihat grafik kunjungan, pendapatan &amp; stok obat.</p>
+              <div class="mt-3 text-[11px] font-semibold text-teal-300">Halaman 05 →</div>
+            </button>
+          </div>
+
+          <!-- Two-Column Operational View: Antrean/Riwayat & Farmasi Obat -->
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- Antrean & Riwayat Medis -->
+            <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-5">
+              <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                <div>
+                  <h2 class="text-base font-bold text-slate-900">Daftar Kunjungan &amp; Riwayat Medis</h2>
+                  <p class="text-xs text-slate-500">Klik tombol aksi untuk melanjutkan ke Pemeriksaan atau Pembayaran.</p>
+                </div>
+                ${role !== 'Pasien' ? `
+                  <div class="relative">
+                    <input id="riwayatSearchInput" type="text" value="${state.riwayatSearch}" placeholder="Cari No. RM / Nama..."
+                      class="pl-8 pr-3 py-1.5 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-teal-500" />
+                    <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2"></i>
+                  </div>
+                ` : ''}
+              </div>
+
+              <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs">
+                  <thead>
+                    <tr class="border-b border-slate-200 text-slate-500">
+                      <th class="pb-2.5 font-semibold">Antrean / ID</th>
+                      <th class="pb-2.5 font-semibold">Pasien</th>
+                      <th class="pb-2.5 font-semibold">Poli &amp; Dokter</th>
+                      <th class="pb-2.5 font-semibold">Status</th>
+                      <th class="pb-2.5 font-semibold text-right">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody id="riwayatTableBody" class="divide-y divide-slate-100">
+                    ${filteredHistory.length === 0 ? `
+                      <tr><td colspan="5" class="py-6 text-center text-slate-400">Belum terdapat riwayat pemeriksaan yang cocok.</td></tr>
+                    ` : filteredHistory.map(k => {
+                      const p = getPatient(k.No_RM);
+                      const d = getDoctor(k.ID_Dokter);
+                      const poli = getPoliByDoctor(k.ID_Dokter);
+                      const statusBadge =
+                        k.Status === 'Lunas' ? 'bg-emerald-50 text-emerald-700' :
+                        k.Status === 'Siap Bayar' ? 'bg-blue-50 text-blue-700' :
+                        'bg-amber-50 text-amber-700';
+
+                      return `
+                        <tr class="hover:bg-slate-50">
+                          <td class="py-3 pr-2">
+                            <div class="font-bold text-slate-900">${k.No_Antrean}</div>
+                            <div class="text-[11px] text-slate-400">${k.ID_Kunjungan}</div>
+                          </td>
+                          <td class="py-3 pr-2">
+                            <div class="font-semibold text-slate-800">${p ? p.Nama_Pasien : k.No_RM}</div>
+                            <div class="text-[11px] text-slate-400">${k.No_RM}</div>
+                          </td>
+                          <td class="py-3 pr-2">
+                            <div class="font-medium text-slate-800">${poli ? poli.Nama_Poli : '-'}</div>
+                            <div class="text-[11px] text-slate-400">${d ? d.Nama_Dokter : '-'}</div>
+                          </td>
+                          <td class="py-3 pr-2">
+                            <span class="px-2 py-1 rounded-md font-semibold text-[11px] ${statusBadge}">${k.Status}</span>
+                          </td>
+                          <td class="py-3 text-right whitespace-nowrap">
+                            ${k.Status === 'Menunggu Periksa' && role !== 'Pasien' ? `
+                              <button data-act-exam="${k.ID_Kunjungan}" class="act-exam-btn px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold text-[11px]">Periksa</button>
+                            ` : ''}
+                            ${k.Status === 'Siap Bayar' && role !== 'Pasien' ? `
+                              <button data-act-pay="${k.ID_Kunjungan}" class="act-pay-btn px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[11px]">Bayar</button>
+                            ` : ''}
+                            <button data-act-detail="${k.ID_Kunjungan}" class="act-detail-btn px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-[11px] ml-1">Detail</button>
+                          </td>
+                        </tr>
+                      `;
+                    }).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Kelola Obat & Resep (Apoteker / Farmasi) -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 flex flex-col justify-between">
+              <div>
+                <h2 class="text-base font-bold text-slate-900 mb-1">Stok Obat &amp; Resep Masuk</h2>
+                <p class="text-xs text-slate-500 mb-4">Entitas <code class="bg-slate-100 px-1 rounded">OBAT</code> &amp; <code class="bg-slate-100 px-1 rounded">DETAIL_RESEP</code></p>
+
+                <div class="space-y-2.5">
+                  ${DB.OBAT.map(o => `
+                    <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-100 text-xs">
+                      <div>
+                        <div class="font-semibold text-slate-800">${o.Nama_Obat}</div>
+                        <div class="text-[11px] text-slate-400">${o.Kode_Obat} · ${formatRp(o.Harga_Satuan)}/${o.Satuan}</div>
+                      </div>
+                      <div class="text-right">
+                        <span class="px-2 py-0.5 rounded-md font-bold ${o.Stok <= 12 ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}">
+                          Stok: ${o.Stok}
+                        </span>
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+
+              <div class="mt-4 pt-4 border-t border-slate-100">
+                <div class="text-xs font-bold text-slate-700 mb-2">Resep Menunggu Penyiapan:</div>
+                ${(() => {
+                  const pending = DB.DETAIL_RESEP.filter(r => r.Status_Resep === 'Menunggu Farmasi');
+                  if (pending.length === 0) return '<div class="text-xs text-slate-400">Semua resep telah disiapkan.</div>';
+                  return pending.map((r, idx) => {
+                    const o = getObat(r.Kode_Obat);
+                    return `
+                      <div class="flex items-center justify-between gap-2 text-xs bg-amber-50 border border-amber-200 p-2.5 rounded-xl mb-2">
+                        <div>
+                          <div class="font-semibold text-slate-800">${o ? o.Nama_Obat : r.Kode_Obat} (${r.Jumlah}x)</div>
+                          <div class="text-[11px] text-slate-500">${r.ID_Kunjungan} · ${r.Aturan_Pakai}</div>
+                        </div>
+                        <button data-confirm-resep="${r.ID_Kunjungan}|${r.Kode_Obat}" class="confirm-resep-btn px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold text-[11px]">
+                          Siapkan
+                        </button>
+                      </div>
+                    `;
+                  }).join('');
+                })()}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function bindFiturInti() {
+      document.querySelectorAll('.quick-role-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const acc = DEMO_ACCOUNTS.find(a => a.id === btn.dataset.switchRole);
+          if (acc) {
+            state.user = acc;
+            showToast(`Berpindah peran ke ${acc.role} (${acc.name}).`, 'info');
+            renderApp();
+          }
+        });
+      });
+
+      document.querySelectorAll('.goto-form-btn').forEach(btn => {
+        btn.addEventListener('click', () => navigateTo('formulir', { formTab: btn.dataset.gotoForm }));
+      });
+
+      document.getElementById('gotoDasborCard')?.addEventListener('click', () => navigateTo('dasbor'));
+
+      const bindRowActions = () => {
+        document.querySelectorAll('.act-exam-btn').forEach(btn => {
+          btn.addEventListener('click', () => navigateTo('formulir', { formTab: 'pemeriksaan', kunjunganId: btn.dataset.actExam }));
+        });
+        document.querySelectorAll('.act-pay-btn').forEach(btn => {
+          btn.addEventListener('click', () => navigateTo('formulir', { formTab: 'pembayaran', kunjunganId: btn.dataset.actPay }));
+        });
+        document.querySelectorAll('.act-detail-btn').forEach(btn => {
+          btn.addEventListener('click', () => showVisitDetailModal(btn.dataset.actDetail));
+        });
+      };
+
+      document.getElementById('riwayatSearchInput')?.addEventListener('input', (e) => {
+        state.riwayatSearch = e.target.value;
+        const tbody = document.getElementById('riwayatTableBody');
+        if (!tbody) return;
+        const role = state.user.role;
+        const q = state.riwayatSearch.trim().toLowerCase();
+        const filtered = DB.KUNJUNGAN.filter(k => {
+          const p = getPatient(k.No_RM);
+          if (role === 'Pasien') return k.No_RM === state.user.id;
+          if (!q) return true;
+          return k.No_RM.toLowerCase().includes(q) || k.ID_Kunjungan.toLowerCase().includes(q) || (p && p.Nama_Pasien.toLowerCase().includes(q));
+        });
+        tbody.innerHTML = filtered.length === 0
+          ? '<tr><td colspan="5" class="py-6 text-center text-slate-400">Belum terdapat riwayat pemeriksaan yang cocok.</td></tr>'
+          : filtered.map(k => {
+              const p = getPatient(k.No_RM);
+              const d = getDoctor(k.ID_Dokter);
+              const poli = getPoliByDoctor(k.ID_Dokter);
+              const statusBadge = k.Status === 'Lunas' ? 'bg-emerald-50 text-emerald-700' : k.Status === 'Siap Bayar' ? 'bg-blue-50 text-blue-700' : 'bg-amber-50 text-amber-700';
+              return `
+                <tr class="hover:bg-slate-50">
+                  <td class="py-3 pr-2"><div class="font-bold text-slate-900">${k.No_Antrean}</div><div class="text-[11px] text-slate-400">${k.ID_Kunjungan}</div></td>
+                  <td class="py-3 pr-2"><div class="font-semibold text-slate-800">${p ? p.Nama_Pasien : k.No_RM}</div><div class="text-[11px] text-slate-400">${k.No_RM}</div></td>
+                  <td class="py-3 pr-2"><div class="font-medium text-slate-800">${poli ? poli.Nama_Poli : '-'}</div><div class="text-[11px] text-slate-400">${d ? d.Nama_Dokter : '-'}</div></td>
+                  <td class="py-3 pr-2"><span class="px-2 py-1 rounded-md font-semibold text-[11px] ${statusBadge}">${k.Status}</span></td>
+                  <td class="py-3 text-right whitespace-nowrap">
+                    ${k.Status === 'Menunggu Periksa' && role !== 'Pasien' ? `<button data-act-exam="${k.ID_Kunjungan}" class="act-exam-btn px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold text-[11px]">Periksa</button>` : ''}
+                    ${k.Status === 'Siap Bayar' && role !== 'Pasien' ? `<button data-act-pay="${k.ID_Kunjungan}" class="act-pay-btn px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[11px]">Bayar</button>` : ''}
+                    <button data-act-detail="${k.ID_Kunjungan}" class="act-detail-btn px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-[11px] ml-1">Detail</button>
+                  </td>
+                </tr>`;
+            }).join('');
+        bindRowActions();
+      });
+
+      document.querySelectorAll('.act-exam-btn').forEach(btn => {
+        btn.addEventListener('click', () => navigateTo('formulir', { formTab: 'pemeriksaan', kunjunganId: btn.dataset.actExam }));
+      });
+
+      document.querySelectorAll('.act-pay-btn').forEach(btn => {
+        btn.addEventListener('click', () => navigateTo('formulir', { formTab: 'pembayaran', kunjunganId: btn.dataset.actPay }));
+      });
+
+      document.querySelectorAll('.act-detail-btn').forEach(btn => {
+        btn.addEventListener('click', () => showVisitDetailModal(btn.dataset.actDetail));
+      });
+
+      document.querySelectorAll('.confirm-resep-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const [idKunj, kodeObat] = btn.dataset.confirmResep.split('|');
+          const resep = DB.DETAIL_RESEP.find(r => r.ID_Kunjungan === idKunj && r.Kode_Obat === kodeObat);
+          const obat = getObat(kodeObat);
+          if (resep && obat) {
+            if (obat.Stok < resep.Jumlah) {
+              showToast(`Stok ${obat.Nama_Obat} tidak mencukupi!`, 'error');
+              return;
+            }
+            obat.Stok -= resep.Jumlah;
+            resep.Status_Resep = 'Selesai Disiapkan';
+            saveDBToStorage();
+            showToast(`Resep ${obat.Nama_Obat} disiapkan. Stok berkurang menjadi ${obat.Stok}.`, 'success');
+            renderApp();
+          }
+        });
+      });
+    }
+
+    function showVisitDetailModal(idKunjungan) {
+      const k = DB.KUNJUNGAN.find(x => x.ID_Kunjungan === idKunjungan);
+      if (!k) return;
+      const p = getPatient(k.No_RM);
+      const d = getDoctor(k.ID_Dokter);
+      const poli = getPoliByDoctor(k.ID_Dokter);
+      const reseps = DB.DETAIL_RESEP.filter(r => r.ID_Kunjungan === k.ID_Kunjungan);
+      const medTotal = getVisitMedTotal(k.ID_Kunjungan);
+      const grandTotal = getVisitGrandTotal(k);
+
+      openModal(`
+        <div class="flex items-center justify-between border-b border-slate-200 pb-3 mb-4">
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Detail Rekam Medis &amp; Kunjungan</h3>
+            <p class="text-xs text-slate-500">${k.ID_Kunjungan} · Antrean ${k.No_Antrean} · ${k.Tgl_Kunjungan}</p>
+          </div>
+          <button id="closeModalBtn" class="text-slate-400 hover:text-slate-700"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+        <div class="space-y-3 text-xs">
+          <div class="grid grid-cols-2 gap-3 bg-slate-50 p-3 rounded-xl">
+            <div><span class="text-slate-400 block">Pasien</span><span class="font-bold text-slate-800">${p ? p.Nama_Pasien : '-'} (${k.No_RM})</span></div>
+            <div><span class="text-slate-400 block">Poli / Dokter</span><span class="font-bold text-slate-800">${poli ? poli.Nama_Poli : '-'} · ${d ? d.Nama_Dokter : '-'}</span></div>
+          </div>
+          <div><span class="text-slate-400 block">Keluhan Awal</span><p class="font-medium text-slate-800 mt-0.5">${k.Keluhan}</p></div>
+          <div><span class="text-slate-400 block">Diagnosa Dokter</span><p class="font-medium text-slate-800 mt-0.5">${k.Diagnosa || 'Belum diperiksa'}</p></div>
+          <div>
+            <span class="text-slate-400 block mb-1">Resep Obat</span>
+            ${reseps.length === 0 ? '<p class="text-slate-400">Tidak ada resep obat.</p>' : `
+              <ul class="space-y-1.5">
+                ${reseps.map(r => {
+                  const o = getObat(r.Kode_Obat);
+                  return `<li class="flex justify-between bg-slate-50 px-3 py-2 rounded-lg">
+                    <span><b>${o ? o.Nama_Obat : r.Kode_Obat}</b> (${r.Jumlah} ${o ? o.Satuan : ''}) — ${r.Aturan_Pakai}</span>
+                    <span class="font-semibold">${formatRp(o ? o.Harga_Satuan * r.Jumlah : 0)}</span>
+                  </li>`;
+                }).join('')}
+              </ul>
+            `}
+          </div>
+          <div class="border-t border-slate-200 pt-3 flex items-center justify-between font-bold text-sm">
+            <span>Total Tagihan (${k.Status})</span>
+            <span class="text-teal-700">${formatRp(grandTotal)}</span>
+          </div>
+        </div>
+      `);
+      document.getElementById('closeModalBtn').addEventListener('click', closeModal);
+    }
+
+    // =========================================================================
+    // 8. HALAMAN 04 — FORMULIR INPUT (Pencegahan Salah Isi / Real-Time Validation)
+    // =========================================================================
+    function renderFormulirInput() {
+      const tabs = [
+        { id: 'pendaftaran', label: '1. Daftar Kunjungan & Pasien', icon: 'user-plus' },
+        { id: 'pemeriksaan', label: '2. Pemeriksaan & Resep Dokter', icon: 'stethoscope' },
+        { id: 'pembayaran', label: '3. Proses Pembayaran Kasir', icon: 'receipt' }
+      ];
+
+      return `
+        <div class="max-w-4xl mx-auto space-y-5">
+          <div class="bg-white rounded-2xl p-5 border border-slate-200">
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-amber-50 text-amber-700 text-xs font-semibold mb-1.5">
+              Halaman 04 · Formulir Input (Pencegahan Salah Isi)
+            </span>
+            <h1 class="text-xl font-extrabold text-slate-900">Formulir Operasional Klinik Tervalidasi</h1>
+            <p class="text-xs text-slate-500 mt-1">Setiap kolom menerapkan validasi ketat (format NIK 16 digit, No. RM, batas stok obat, dan tanggal) sebelum data disimpan.</p>
+
+            <!-- Sub-Tabs -->
+            <div class="flex flex-wrap gap-2 mt-4">
+              ${tabs.map(t => `
+                <button data-form-tab="${t.id}" class="form-tab-btn px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition ${state.activeFormTab === t.id ? 'bg-teal-600 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">
+                  <i data-lucide="${t.icon}" class="w-4 h-4"></i> ${t.label}
+                </button>
+              `).join('')}
+            </div>
+          </div>
+
+          <div id="formTabContent" class="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm">
+            ${state.activeFormTab === 'pendaftaran' ? renderTabPendaftaran() : ''}
+            ${state.activeFormTab === 'pemeriksaan' ? renderTabPemeriksaan() : ''}
+            ${state.activeFormTab === 'pembayaran' ? renderTabPembayaran() : ''}
+          </div>
+        </div>
+      `;
+    }
+
+    // --- Tab A: Daftar Kunjungan (Activity Diagram 1) ---
+    function renderTabPendaftaran() {
+      const rf = state.regForm;
+      const nikValid = /^\d{16}$/.test(rf.nikOrRm.trim());
+      const rmValid = /^RM-\d{4}-\d{3}$/i.test(rf.nikOrRm.trim());
+      const hpValid = /^08\d{8,11}$/.test(rf.noHp.trim());
+      const todayStr = '2026-12-05';
+      const dobValid = rf.tglLahir && rf.tglLahir <= todayStr;
+      const keluhanValid = rf.keluhan.trim().length >= 5;
+
+      const canSubmit =
+        (rf.foundPatient !== null || (rf.isNewPatient && nikValid && rf.nama.trim().length >= 3 && dobValid && rf.alamat.trim().length >= 5 && hpValid)) &&
+        keluhanValid;
+
+      return `
+        <form id="pendaftaranForm" class="space-y-5" novalidate>
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Cek Data Pasien (NIK / No. RM)</h2>
+            <p class="text-xs text-slate-500">Sesuai Activity Diagram 1: sistem mengecek apakah pasien sudah terdaftar atau perlu input data baru.</p>
+          </div>
+
+          <div class="flex flex-col sm:flex-row gap-2">
+            <div class="flex-1">
+              <input id="regNikOrRm" type="text" value="${rf.nikOrRm}" placeholder="Masukkan 16 digit NIK atau No. RM (cth: RM-2026-001)"
+                class="w-full px-3.5 py-2.5 rounded-xl border ${rf.nikOrRm && !nikValid && !rmValid ? 'border-rose-400 bg-rose-50/40' : 'border-slate-300'} text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
+              <p id="regNikErr" class="text-[11px] text-rose-600 mt-1 ${rf.nikOrRm && !nikValid && !rmValid ? '' : 'hidden'}">Format harus 16 digit angka NIK atau No. RM (RM-YYYY-NNN).</p>
+            </div>
+            <button type="button" id="cekPasienBtn" class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold whitespace-nowrap">
+              Cek Terdaftar?
+            </button>
+          </div>
+
+          ${rf.foundPatient ? `
+            <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs flex items-start gap-3">
+              <i data-lucide="check-circle-2" class="w-5 h-5 text-emerald-600 shrink-0 mt-0.5"></i>
+              <div>
+                <div class="font-bold text-emerald-900">Pasien Terdaftar: ${rf.foundPatient.Nama_Pasien} (${rf.foundPatient.No_RM})</div>
+                <div class="text-emerald-700 mt-0.5">NIK: ${rf.foundPatient.NIK} · Lahir: ${rf.foundPatient.Tgl_Lahir} · HP: ${rf.foundPatient.No_HP}</div>
+              </div>
+            </div>
+          ` : ''}
+
+          ${rf.isNewPatient ? `
+            <div class="p-4 rounded-2xl bg-amber-50/60 border border-amber-200 space-y-4">
+              <div class="flex items-center gap-2 text-xs font-bold text-amber-800">
+                <i data-lucide="alert-circle" class="w-4 h-4"></i> Pasien Belum Terdaftar — Lengkapi Data Pasien Baru
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Lengkap *</label>
+                  <input id="regNama" type="text" value="${rf.nama}" placeholder="Minimal 3 huruf"
+                    class="w-full px-3 py-2 rounded-xl border ${rf.nama && rf.nama.trim().length < 3 ? 'border-rose-400' : 'border-slate-300'} text-xs bg-white" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Tanggal Lahir * (Maks hari ini)</label>
+                  <input id="regTglLahir" type="date" max="${todayStr}" value="${rf.tglLahir}"
+                    class="w-full px-3 py-2 rounded-xl border ${rf.tglLahir && !dobValid ? 'border-rose-400' : 'border-slate-300'} text-xs bg-white" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">No. HP * (Awalan 08, 10–13 digit)</label>
+                  <input id="regNoHp" type="text" value="${rf.noHp}" placeholder="0812xxxxxxxx"
+                    class="w-full px-3 py-2 rounded-xl border ${rf.noHp && !hpValid ? 'border-rose-400' : 'border-slate-300'} text-xs bg-white" />
+                  <p id="regHpErr" class="text-[11px] text-rose-600 mt-1 ${rf.noHp && !hpValid ? '' : 'hidden'}">Harus diawali 08 dan terdiri dari 10–13 angka.</p>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">Alamat Lengkap *</label>
+                  <input id="regAlamat" type="text" value="${rf.alamat}" placeholder="Minimal 5 karakter"
+                    class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white" />
+                </div>
+              </div>
+            </div>
+          ` : ''}
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1.5">Pilih Poli Tujuan &amp; Dokter</label>
+              <select id="regPoli" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs bg-white">
+                ${DB.POLI.map(p => {
+                  const d = DB.DOKTER.find(doc => doc.Kode_Poli === p.Kode_Poli);
+                  return `<option value="${p.Kode_Poli}" ${rf.kodePoli === p.Kode_Poli ? 'selected' : ''}>${p.Nama_Poli} — ${d ? d.Nama_Dokter : ''}</option>`;
+                }).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1.5">Keluhan Awal * (Minimal 5 karakter)</label>
+              <input id="regKeluhan" type="text" value="${rf.keluhan}" placeholder="Contoh: Demam dan pusing sejak kemarin"
+                class="w-full px-3.5 py-2.5 rounded-xl border ${rf.keluhan && !keluhanValid ? 'border-rose-400' : 'border-slate-300'} text-xs" />
+              <p id="regKeluhanErr" class="text-[11px] text-rose-600 mt-1 ${rf.keluhan && !keluhanValid ? '' : 'hidden'}">Jelaskan keluhan minimal 5 karakter.</p>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between pt-2">
+            <span class="text-[11px] text-slate-500">Tombol simpan aktif otomatis setelah semua validasi terpenuhi.</span>
+            <button id="regSubmitBtn" type="submit" ${canSubmit ? '' : 'disabled'}
+              class="px-5 py-2.5 rounded-xl font-bold text-xs transition ${canSubmit ? 'bg-teal-600 hover:bg-teal-700 text-white shadow-sm' : 'bg-slate-200 text-slate-400 cursor-not-allowed'}">
+              Simpan Kunjungan &amp; Cetak Antrean
+            </button>
+          </div>
+        </form>
+      `;
+    }
+
+    // --- Tab B: Pemeriksaan & Resep Dokter ---
+    function renderTabPemeriksaan() {
+      const waitingVisits = DB.KUNJUNGAN.filter(k => k.Status === 'Menunggu Periksa');
+      const ef = state.examForm;
+      if (!ef.idKunjungan && waitingVisits.length > 0) ef.idKunjungan = waitingVisits[0].ID_Kunjungan;
+      const selectedVisit = DB.KUNJUNGAN.find(k => k.ID_Kunjungan === ef.idKunjungan);
+      const patient = selectedVisit ? getPatient(selectedVisit.No_RM) : null;
+
+      return `
+        <form id="pemeriksaanForm" class="space-y-5" novalidate>
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Catat Pemeriksaan &amp; Resep Elektronik</h2>
+            <p class="text-xs text-slate-500">Pencegahan salah isi: jumlah resep obat tidak boleh melebihi <code class="bg-slate-100 px-1 rounded">Stok</code> tersedia.</p>
+          </div>
+
+          ${waitingVisits.length === 0 ? `
+            <div class="p-5 rounded-2xl bg-slate-50 border border-slate-200 text-center text-xs text-slate-500">
+              Tidak ada pasien berstatus <b>Menunggu Periksa</b>. Silakan daftarkan kunjungan baru di Tab 1.
+            </div>
+          ` : `
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Pilih Antrean Kunjungan</label>
+                <select id="examVisitSelect" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs bg-white">
+                  ${waitingVisits.map(v => {
+                    const p = getPatient(v.No_RM);
+                    return `<option value="${v.ID_Kunjungan}" ${ef.idKunjungan === v.ID_Kunjungan ? 'selected' : ''}>${v.No_Antrean} — ${p ? p.Nama_Pasien : v.No_RM} (${v.ID_Kunjungan})</option>`;
+                  }).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Biaya Jasa Periksa (Rp)</label>
+                <input id="examBiaya" type="number" min="0" step="5000" value="${ef.biayaPeriksa}"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs" />
+              </div>
+            </div>
+
+            ${selectedVisit ? `
+              <div class="p-3.5 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-900">
+                <b>Keluhan Pasien (${patient ? patient.Nama_Pasien : ''}):</b> ${selectedVisit.Keluhan}
+              </div>
+            ` : ''}
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1.5">Hasil Diagnosa Dokter * (Minimal 5 karakter)</label>
+              <textarea id="examDiagnosa" rows="2" placeholder="Contoh: ISPA Ringan / Rhinitis Akut"
+                class="w-full px-3.5 py-2.5 rounded-xl border ${ef.diagnosa && ef.diagnosa.trim().length < 5 ? 'border-rose-400' : 'border-slate-300'} text-xs">${ef.diagnosa}</textarea>
+            </div>
+
+            <!-- Resep Builder -->
+            <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-slate-800">Tambah Resep Obat (Opsional — Relasi M:N DETAIL_RESEP)</span>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                <select id="resepObatSelect" class="sm:col-span-2 px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white">
+                  ${DB.OBAT.map(o => `<option value="${o.Kode_Obat}">${o.Nama_Obat} (Stok: ${o.Stok})</option>`).join('')}
+                </select>
+                <input id="resepJumlah" type="number" min="1" value="1" placeholder="Jumlah"
+                  class="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white" />
+                <button type="button" id="addResepBtn" class="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold">
+                  + Tambah Obat
+                </button>
+              </div>
+              <input id="resepAturan" type="text" value="3x1 Sesudah Makan" placeholder="Aturan Pakai (cth: 3x1 Sesudah Makan)"
+                class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white" />
+
+              ${ef.resepItems.length > 0 ? `
+                <div class="space-y-1.5 pt-2">
+                  ${ef.resepItems.map((item, idx) => {
+                    const o = getObat(item.Kode_Obat);
+                    return `
+                      <div class="flex items-center justify-between bg-white px-3 py-2 rounded-xl border border-slate-200 text-xs">
+                        <span><b>${o ? o.Nama_Obat : item.Kode_Obat}</b> · ${item.Jumlah} ${o ? o.Satuan : ''} · <i>${item.Aturan_Pakai}</i></span>
+                        <button type="button" data-del-resep="${idx}" class="del-resep-btn text-rose-600 hover:underline font-semibold">Hapus</button>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              ` : ''}
+            </div>
+
+            <div class="flex justify-end">
+              <button type="submit" ${ef.diagnosa.trim().length >= 5 && Number(ef.biayaPeriksa) >= 0 ? '' : 'disabled'}
+                class="px-5 py-2.5 rounded-xl font-bold text-xs transition ${ef.diagnosa.trim().length >= 5 ? 'bg-blue-600 hover:bg-blue-700 text-white shadow-sm' : 'bg-slate-200 text-slate-400 cursor-not-allowed'}">
+                Simpan Pemeriksaan &amp; Teruskan ke Kasir
+              </button>
+            </div>
+          `}
+        </form>
+      `;
+    }
+
+    // --- Tab C: Proses Pembayaran (Activity Diagram 2) ---
+    function renderTabPembayaran() {
+      const readyVisits = DB.KUNJUNGAN.filter(k => k.Status === 'Siap Bayar');
+      const pf = state.payForm;
+      if (!pf.idKunjungan && readyVisits.length > 0) pf.idKunjungan = readyVisits[0].ID_Kunjungan;
+      const visit = DB.KUNJUNGAN.find(k => k.ID_Kunjungan === pf.idKunjungan);
+      const patient = visit ? getPatient(visit.No_RM) : null;
+      const medTotal = visit ? getVisitMedTotal(visit.ID_Kunjungan) : 0;
+      const rawTotal = visit ? Number(visit.Biaya_Periksa) + medTotal : 0;
+      const finalTotal = pf.isBpjs ? 0 : rawTotal;
+      const bpjsValid = !pf.isBpjs || pf.noJaminan.trim().length >= 6;
+
+      return `
+        <form id="pembayaranForm" class="space-y-5" novalidate>
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Proses Pembayaran &amp; Cetak Kuitansi</h2>
+            <p class="text-xs text-slate-500">Sesuai Activity Diagram 2: menjumlahkan biaya periksa dan resep obat (<code class="bg-slate-100 px-1 rounded">&laquo;extend&raquo;</code>) atau penyesuaian BPJS.</p>
+          </div>
+
+          ${readyVisits.length === 0 ? `
+            <div class="p-5 rounded-2xl bg-slate-50 border border-slate-200 text-center text-xs text-slate-500">
+              Tidak ada tagihan berstatus <b>Siap Bayar</b> saat ini.
+            </div>
+          ` : `
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1.5">Pilih ID Kunjungan Siap Bayar</label>
+              <select id="payVisitSelect" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs bg-white">
+                ${readyVisits.map(v => {
+                  const p = getPatient(v.No_RM);
+                  return `<option value="${v.ID_Kunjungan}" ${pf.idKunjungan === v.ID_Kunjungan ? 'selected' : ''}>${v.ID_Kunjungan} — ${p ? p.Nama_Pasien : v.No_RM}</option>`;
+                }).join('')}
+              </select>
+            </div>
+
+            ${visit ? `
+              <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
+                <div class="flex justify-between"><span class="text-slate-500">Pasien</span><span class="font-bold">${patient ? patient.Nama_Pasien : visit.No_RM}</span></div>
+                <div class="flex justify-between"><span class="text-slate-500">Diagnosa</span><span class="font-medium">${visit.Diagnosa}</span></div>
+                <div class="flex justify-between"><span class="text-slate-500">Biaya Jasa Periksa</span><span class="font-semibold">${formatRp(visit.Biaya_Periksa)}</span></div>
+                <div class="flex justify-between"><span class="text-slate-500">Total Harga Obat (Resep)</span><span class="font-semibold">${formatRp(medTotal)}</span></div>
+                <div class="border-t border-slate-200 pt-2 flex justify-between text-sm font-extrabold text-slate-900">
+                  <span>Total Tagihan Akhir</span>
+                  <span class="text-emerald-700">${formatRp(finalTotal)}</span>
+                </div>
+              </div>
+            ` : ''}
+
+            <div class="flex items-center gap-2">
+              <input id="payBpjsCheck" type="checkbox" ${pf.isBpjs ? 'checked' : ''} class="w-4 h-4 accent-teal-600 rounded" />
+              <label for="payBpjsCheck" class="text-xs font-semibold text-slate-700">Pasien menggunakan BPJS / Asuransi (Tagihan disesuaikan Rp 0)</label>
+            </div>
+
+            ${pf.isBpjs ? `
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Nomor Rujukan / Kartu BPJS * (Minimal 6 karakter)</label>
+                <input id="payNoJaminan" type="text" value="${pf.noJaminan}" placeholder="Contoh: BPJS-0001928374"
+                  class="w-full px-3.5 py-2.5 rounded-xl border ${!bpjsValid ? 'border-rose-400' : 'border-slate-300'} text-xs" />
+                <p id="payBpjsErr" class="text-[11px] text-rose-600 mt-1 ${!bpjsValid ? '' : 'hidden'}">Nomor rujukan/kartu wajib diisi minimal 6 karakter.</p>
+              </div>
+            ` : `
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Metode Pembayaran</label>
+                <select id="payMetode" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs bg-white">
+                  <option value="Tunai" ${pf.metode === 'Tunai' ? 'selected' : ''}>Tunai</option>
+                  <option value="QRIS" ${pf.metode === 'QRIS' ? 'selected' : ''}>QRIS</option>
+                  <option value="Debit / Transfer" ${pf.metode === 'Debit / Transfer' ? 'selected' : ''}>Debit / Transfer</option>
+                </select>
+              </div>
+            `}
+
+            <div class="flex justify-end">
+              <button id="paySubmitBtn" type="submit" ${bpjsValid ? '' : 'disabled'}
+                class="px-5 py-2.5 rounded-xl font-bold text-xs transition ${bpjsValid ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm' : 'bg-slate-200 text-slate-400 cursor-not-allowed'}">
+                Konfirmasi Pelunasan &amp; Cetak Kuitansi
+              </button>
+            </div>
+          `}
+        </form>
+      `;
+    }
+
+    function bindFormulirInput() {
+      document.querySelectorAll('.form-tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.activeFormTab = btn.dataset.formTab;
+          renderApp();
+        });
+      });
+
+      // Bind Tab A
+      if (state.activeFormTab === 'pendaftaran') {
+        const rf = state.regForm;
+        const updateRegValidation = () => {
+          const nikValid = /^\d{16}$/.test(rf.nikOrRm.trim());
+          const rmValid = /^RM-\d{4}-\d{3}$/i.test(rf.nikOrRm.trim());
+          const hpValid = /^08\d{8,11}$/.test(rf.noHp.trim());
+          const dobValid = rf.tglLahir && rf.tglLahir <= '2026-12-05';
+          const keluhanValid = rf.keluhan.trim().length >= 5;
+
+          const nikErr = document.getElementById('regNikErr');
+          if (nikErr) nikErr.classList.toggle('hidden', !rf.nikOrRm || nikValid || rmValid);
+          const hpErr = document.getElementById('regHpErr');
+          if (hpErr) hpErr.classList.toggle('hidden', !rf.noHp || hpValid);
+          const kelErr = document.getElementById('regKeluhanErr');
+          if (kelErr) kelErr.classList.toggle('hidden', !rf.keluhan || keluhanValid);
+
+          const canSubmit = (rf.foundPatient !== null || (rf.isNewPatient && nikValid && rf.nama.trim().length >= 3 && dobValid && rf.alamat.trim().length >= 5 && hpValid)) && keluhanValid;
+          const btn = document.getElementById('regSubmitBtn');
+          if (btn) {
+            btn.disabled = !canSubmit;
+            btn.className = `px-5 py-2.5 rounded-xl font-bold text-xs transition ${canSubmit ? 'bg-teal-600 hover:bg-teal-700 text-white shadow-sm' : 'bg-slate-200 text-slate-400 cursor-not-allowed'}`;
+          }
+        };
+
+        const bindInput = (id, key) => {
+          document.getElementById(id)?.addEventListener('input', (e) => {
+            rf[key] = e.target.value;
+            updateRegValidation();
+          });
+        };
+        bindInput('regNikOrRm', 'nikOrRm');
+        bindInput('regNama', 'nama');
+        bindInput('regAlamat', 'alamat');
+        bindInput('regNoHp', 'noHp');
+        bindInput('regKeluhan', 'keluhan');
+
+        document.getElementById('regTglLahir')?.addEventListener('change', (e) => {
+          rf.tglLahir = e.target.value;
+          updateRegValidation();
+        });
+        document.getElementById('regPoli')?.addEventListener('change', (e) => {
+          rf.kodePoli = e.target.value;
+        });
+
+        document.getElementById('cekPasienBtn')?.addEventListener('click', () => {
+          const q = rf.nikOrRm.trim().toUpperCase();
+          if (!/^\d{16}$/.test(q) && !/^RM-\d{4}-\d{3}$/.test(q)) {
+            showToast('Masukkan 16 digit NIK atau No. RM yang valid terlebih dahulu.', 'error');
+            return;
+          }
+          const found = DB.PASIEN.find(p => p.NIK === q || p.No_RM.toUpperCase() === q);
+          if (found) {
+            rf.foundPatient = found;
+            rf.isNewPatient = false;
+            showToast(`Pasien ditemukan: ${found.Nama_Pasien}`, 'success');
+          } else {
+            rf.foundPatient = null;
+            rf.isNewPatient = true;
+            showToast('Data belum terdaftar. Silakan isi form pasien baru.', 'warning');
+          }
+          renderApp();
+        });
+
+        document.getElementById('pendaftaranForm')?.addEventListener('submit', (e) => {
+          e.preventDefault();
+          let noRm = rf.foundPatient?.No_RM;
+          if (!noRm && rf.isNewPatient) {
+            const nextNum = String(DB.PASIEN.length + 1).padStart(3, '0');
+            noRm = `RM-2026-${nextNum}`;
+            DB.PASIEN.push({
+              No_RM: noRm,
+              NIK: rf.nikOrRm.trim(),
+              Nama_Pasien: rf.nama.trim(),
+              Tgl_Lahir: rf.tglLahir,
+              Alamat: rf.alamat.trim(),
+              No_HP: rf.noHp.trim()
+            });
+          }
+          const dok = DB.DOKTER.find(d => d.Kode_Poli === rf.kodePoli) || DB.DOKTER[0];
+          const nextKunj = String(DB.KUNJUNGAN.length + 1).padStart(3, '0');
+          const prefix = rf.kodePoli === 'POL-01' ? 'A' : rf.kodePoli === 'POL-02' ? 'B' : 'C';
+          const newId = `KNJ-2026-${nextKunj}`;
+          const newAntrean = `${prefix}-${nextKunj}`;
+
+          DB.KUNJUNGAN.unshift({
+            ID_Kunjungan: newId,
+            No_Antrean: newAntrean,
+            No_RM: noRm,
+            ID_Dokter: dok.ID_Dokter,
+            ID_Petugas: state.user?.id.startsWith('PTG') ? state.user.id : 'PTG-01',
+            Tgl_Kunjungan: '2026-12-05',
+            Keluhan: rf.keluhan.trim(),
+            Diagnosa: '',
+            Biaya_Periksa: 0,
+            Status: 'Menunggu Periksa',
+            Metode_Bayar: '',
+            No_Jaminan: ''
+          });
+
+          // Reset form
+          state.regForm = { nikOrRm: '', foundPatient: null, isNewPatient: false, nama: '', tglLahir: '', alamat: '', noHp: '', kodePoli: 'POL-01', keluhan: '' };
+          saveDBToStorage();
+          showToast(`Kunjungan ${newId} tersimpan! Nomor Antrean: ${newAntrean}`, 'success');
+          navigateTo('fitur');
+        });
+      }
+
+      // Bind Tab B
+      if (state.activeFormTab === 'pemeriksaan') {
+        const ef = state.examForm;
+        document.getElementById('examVisitSelect')?.addEventListener('change', (e) => {
+          ef.idKunjungan = e.target.value;
+          renderApp();
+        });
+        document.getElementById('examBiaya')?.addEventListener('input', (e) => {
+          ef.biayaPeriksa = e.target.value;
+        });
+        document.getElementById('examDiagnosa')?.addEventListener('input', (e) => {
+          ef.diagnosa = e.target.value;
+          const btn = document.querySelector('#pemeriksaanForm button[type="submit"]');
+          if (btn) {
+            const ok = ef.diagnosa.trim().length >= 5;
+            btn.disabled = !ok;
+            btn.className = `px-5 py-2.5 rounded-xl font-bold text-xs transition ${ok ? 'bg-blue-600 hover:bg-blue-700 text-white shadow-sm' : 'bg-slate-200 text-slate-400 cursor-not-allowed'}`;
+          }
+        });
+        document.getElementById('addResepBtn')?.addEventListener('click', () => {
+          const kode = document.getElementById('resepObatSelect').value;
+          const jml = parseInt(document.getElementById('resepJumlah').value, 10);
+          const aturan = document.getElementById('resepAturan').value.trim() || '3x1 Sesudah Makan';
+          const obat = getObat(kode);
+          if (!obat || isNaN(jml) || jml < 1) {
+            showToast('Jumlah obat minimal 1.', 'error');
+            return;
+          }
+          if (jml > obat.Stok) {
+            showToast(`Pencegahan salah isi: Jumlah (${jml}) melebihi stok ${obat.Nama_Obat} (${obat.Stok})!`, 'error');
+            return;
+          }
+          ef.resepItems.push({ Kode_Obat: kode, Jumlah: jml, Aturan_Pakai: aturan });
+          renderApp();
+        });
+        document.querySelectorAll('.del-resep-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            ef.resepItems.splice(Number(btn.dataset.delResep), 1);
+            renderApp();
+          });
+        });
+        document.getElementById('pemeriksaanForm')?.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const v = DB.KUNJUNGAN.find(k => k.ID_Kunjungan === ef.idKunjungan);
+          if (!v) return;
+          v.Diagnosa = ef.diagnosa.trim();
+          v.Biaya_Periksa = Number(ef.biayaPeriksa || 0);
+          v.Status = 'Siap Bayar';
+          ef.resepItems.forEach(item => {
+            DB.DETAIL_RESEP.push({
+              ID_Kunjungan: v.ID_Kunjungan,
+              Kode_Obat: item.Kode_Obat,
+              Jumlah: item.Jumlah,
+              Aturan_Pakai: item.Aturan_Pakai,
+              Status_Resep: 'Menunggu Farmasi'
+            });
+          });
+          state.examForm = { idKunjungan: '', diagnosa: '', biayaPeriksa: '75000', resepItems: [] };
+          saveDBToStorage();
+          showToast(`Pemeriksaan ${v.ID_Kunjungan} disimpan & diteruskan ke Kasir.`, 'success');
+          navigateTo('fitur');
+        });
+      }
+
+      // Bind Tab C
+      if (state.activeFormTab === 'pembayaran') {
+        const pf = state.payForm;
+        document.getElementById('payVisitSelect')?.addEventListener('change', (e) => {
+          pf.idKunjungan = e.target.value;
+          renderApp();
+        });
+        document.getElementById('payBpjsCheck')?.addEventListener('change', (e) => {
+          pf.isBpjs = e.target.checked;
+          renderApp();
+        });
+        document.getElementById('payNoJaminan')?.addEventListener('input', (e) => {
+          pf.noJaminan = e.target.value;
+          const ok = !pf.isBpjs || pf.noJaminan.trim().length >= 6;
+          document.getElementById('payBpjsErr')?.classList.toggle('hidden', ok);
+          const btn = document.getElementById('paySubmitBtn');
+          if (btn) {
+            btn.disabled = !ok;
+            btn.className = `px-5 py-2.5 rounded-xl font-bold text-xs transition ${ok ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm' : 'bg-slate-200 text-slate-400 cursor-not-allowed'}`;
+          }
+        });
+        document.getElementById('payMetode')?.addEventListener('change', (e) => {
+          pf.metode = e.target.value;
+        });
+        document.getElementById('pembayaranForm')?.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const v = DB.KUNJUNGAN.find(k => k.ID_Kunjungan === pf.idKunjungan);
+          if (!v) return;
+          v.Status = 'Lunas';
+          v.Metode_Bayar = pf.isBpjs ? 'BPJS / Asuransi' : pf.metode;
+          v.No_Jaminan = pf.isBpjs ? pf.noJaminan.trim() : '';
+
+          // Auto-deduct stock for any pending prescription on this visit
+          DB.DETAIL_RESEP.filter(r => r.ID_Kunjungan === v.ID_Kunjungan && r.Status_Resep === 'Menunggu Farmasi').forEach(r => {
+            const o = getObat(r.Kode_Obat);
+            if (o && o.Stok >= r.Jumlah) o.Stok -= r.Jumlah;
+            r.Status_Resep = 'Selesai Disiapkan';
+          });
+
+          const paidId = v.ID_Kunjungan;
+          state.payForm = { idKunjungan: '', isBpjs: false, noJaminan: '', metode: 'Tunai' };
+          saveDBToStorage();
+          showToast(`Pembayaran ${paidId} Lunas! Kuitansi siap.`, 'success');
+          showReceiptModal(paidId);
+          renderApp();
+        });
+      }
+    }
+
+    function showReceiptModal(idKunjungan) {
+      const k = DB.KUNJUNGAN.find(x => x.ID_Kunjungan === idKunjungan);
+      if (!k) return;
+      const p = getPatient(k.No_RM);
+      const medTotal = getVisitMedTotal(k.ID_Kunjungan);
+      const grandTotal = getVisitGrandTotal(k);
+
+      openModal(`
+        <div class="text-center border-b border-dashed border-slate-300 pb-4 mb-4">
+          <div class="text-sm font-extrabold text-slate-900">KUITANSI PEMBAYARAN KLINIK</div>
+          <div class="text-xs text-slate-500">Klinik Sehat Sentosa · ${k.Tgl_Kunjungan}</div>
+          <span class="inline-block mt-2 px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold">LUNAS (${k.Metode_Bayar})</span>
+        </div>
+        <div class="space-y-2 text-xs">
+          <div class="flex justify-between"><span class="text-slate-500">ID Kunjungan</span><span class="font-bold">${k.ID_Kunjungan}</span></div>
+          <div class="flex justify-between"><span class="text-slate-500">Pasien</span><span class="font-bold">${p ? p.Nama_Pasien : k.No_RM}</span></div>
+          ${k.No_Jaminan ? `<div class="flex justify-between"><span class="text-slate-500">No. Jaminan BPJS</span><span class="font-bold">${k.No_Jaminan}</span></div>` : ''}
+          <div class="flex justify-between"><span class="text-slate-500">Biaya Pemeriksaan</span><span>${formatRp(k.Biaya_Periksa)}</span></div>
+          <div class="flex justify-between"><span class="text-slate-500">Total Biaya Obat</span><span>${formatRp(medTotal)}</span></div>
+          <div class="border-t border-dashed border-slate-300 pt-2 flex justify-between text-sm font-extrabold text-slate-900">
+            <span>Total Dibayar</span>
+            <span class="text-emerald-700">${formatRp(grandTotal)}</span>
+          </div>
+        </div>
+        <div class="mt-6 flex gap-2">
+          <button id="goDasborAfterPay" class="flex-1 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold">Lihat Dasbor Output →</button>
+          <button id="closeReceiptBtn" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">Tutup</button>
+        </div>
+      `);
+      document.getElementById('closeReceiptBtn').addEventListener('click', closeModal);
+      document.getElementById('goDasborAfterPay').addEventListener('click', () => {
+        closeModal();
+        navigateTo('dasbor');
+      });
+    }
+
+    // =========================================================================
+    // 9. HALAMAN 05 — DASBOR OUTPUT (Laporan Visual Proses)
+    // =========================================================================
+    function renderDasborOutput() {
+      const totalKunjungan = DB.KUNJUNGAN.length;
+      const totalPasien = DB.PASIEN.length;
+      const totalPendapatan = DB.KUNJUNGAN
+        .filter(k => k.Status === 'Lunas')
+        .reduce((sum, k) => sum + getVisitGrandTotal(k), 0);
+      const lowStockCount = DB.OBAT.filter(o => o.Stok <= 15).length;
+
+      const filteredRows = DB.KUNJUNGAN.filter(k => {
+        const poli = getPoliByDoctor(k.ID_Dokter);
+        const matchPoli = state.dasborFilterPoli === 'ALL' || (poli && poli.Kode_Poli === state.dasborFilterPoli);
+        const matchStatus = state.dasborFilterStatus === 'ALL' || k.Status === state.dasborFilterStatus;
+        return matchPoli && matchStatus;
+      });
+
+      return `
+        <div class="space-y-6">
+          <div class="flex flex-wrap items-center justify-between gap-4 bg-white rounded-2xl p-5 border border-slate-200">
+            <div>
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-purple-50 text-purple-700 text-xs font-semibold mb-1.5">
+                Halaman 05 · Dasbor Output
+              </span>
+              <h1 class="text-xl font-extrabold text-slate-900">Laporan Visual Proses &amp; Operasional Klinik</h1>
+              <p class="text-xs text-slate-500">Grafik dan metrik diperbarui otomatis dari seluruh transaksi di Halaman 03 &amp; 04.</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button id="resetDemoBtn" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">
+                Reset Data Demo
+              </button>
+              <button id="backToFormBtn" class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold">
+                + Input Transaksi Baru (Halaman 04)
+              </button>
+            </div>
+          </div>
+
+          <!-- 4 KPI Cards -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-white rounded-2xl p-5 border border-slate-200">
+              <div class="text-xs font-semibold text-slate-500">Total Kunjungan</div>
+              <div class="text-2xl font-extrabold text-slate-900 mt-1">${totalKunjungan}</div>
+              <div class="text-[11px] text-teal-600 font-medium mt-1">Rekap entitas KUNJUNGAN</div>
+            </div>
+            <div class="bg-white rounded-2xl p-5 border border-slate-200">
+              <div class="text-xs font-semibold text-slate-500">Pasien Terdaftar</div>
+              <div class="text-2xl font-extrabold text-slate-900 mt-1">${totalPasien}</div>
+              <div class="text-[11px] text-blue-600 font-medium mt-1">Rekap entitas PASIEN</div>
+            </div>
+            <div class="bg-white rounded-2xl p-5 border border-slate-200">
+              <div class="text-xs font-semibold text-slate-500">Total Pendapatan (Lunas)</div>
+              <div class="text-2xl font-extrabold text-emerald-700 mt-1">${formatRp(totalPendapatan)}</div>
+              <div class="text-[11px] text-emerald-600 font-medium mt-1">Jasa Periksa + Resep Obat</div>
+            </div>
+            <div class="bg-white rounded-2xl p-5 border border-slate-200">
+              <div class="text-xs font-semibold text-slate-500">Obat Stok Menipis (&le; 15)</div>
+              <div class="text-2xl font-extrabold ${lowStockCount > 0 ? 'text-rose-600' : 'text-slate-900'} mt-1">${lowStockCount}</div>
+              <div class="text-[11px] text-slate-500 font-medium mt-1">Dari ${DB.OBAT.length} item obat</div>
+            </div>
+          </div>
+
+          <!-- 2 Charts -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="bg-white rounded-2xl p-5 border border-slate-200">
+              <h2 class="text-sm font-bold text-slate-900 mb-3">Distribusi Kunjungan per Poli</h2>
+              <div class="relative h-72">
+                <canvas id="chartPoli"></canvas>
+              </div>
+            </div>
+            <div class="bg-white rounded-2xl p-5 border border-slate-200">
+              <h2 class="text-sm font-bold text-slate-900 mb-3">Komposisi Pendapatan &amp; Tagihan (Rp)</h2>
+              <div class="relative h-72">
+                <canvas id="chartRevenue"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <!-- Filterable Output Table -->
+          <div class="bg-white rounded-2xl p-5 border border-slate-200">
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+              <h2 class="text-sm font-bold text-slate-900">Tabel Ringkasan Kunjungan &amp; Pembayaran</h2>
+              <div class="flex flex-wrap gap-2">
+                <select id="dasborPoliFilter" class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs bg-white">
+                  <option value="ALL">Semua Poli</option>
+                  ${DB.POLI.map(p => `<option value="${p.Kode_Poli}" ${state.dasborFilterPoli === p.Kode_Poli ? 'selected' : ''}>${p.Nama_Poli}</option>`).join('')}
+                </select>
+                <select id="dasborStatusFilter" class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs bg-white">
+                  <option value="ALL">Semua Status</option>
+                  <option value="Menunggu Periksa" ${state.dasborFilterStatus === 'Menunggu Periksa' ? 'selected' : ''}>Menunggu Periksa</option>
+                  <option value="Siap Bayar" ${state.dasborFilterStatus === 'Siap Bayar' ? 'selected' : ''}>Siap Bayar</option>
+                  <option value="Lunas" ${state.dasborFilterStatus === 'Lunas' ? 'selected' : ''}>Lunas</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead>
+                  <tr class="border-b border-slate-200 text-slate-500">
+                    <th class="pb-2 font-semibold">ID Kunjungan</th>
+                    <th class="pb-2 font-semibold">Pasien</th>
+                    <th class="pb-2 font-semibold">Poli</th>
+                    <th class="pb-2 font-semibold">Diagnosa</th>
+                    <th class="pb-2 font-semibold">Status</th>
+                    <th class="pb-2 font-semibold text-right">Total Tagihan</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${filteredRows.map(k => {
+                    const p = getPatient(k.No_RM);
+                    const poli = getPoliByDoctor(k.ID_Dokter);
+                    return `
+                      <tr>
+                        <td class="py-2.5 font-bold text-slate-800">${k.ID_Kunjungan}</td>
+                        <td class="py-2.5">${p ? p.Nama_Pasien : k.No_RM}</td>
+                        <td class="py-2.5">${poli ? poli.Nama_Poli : '-'}</td>
+                        <td class="py-2.5 text-slate-600">${k.Diagnosa || '-'}</td>
+                        <td class="py-2.5 font-semibold">${k.Status}</td>
+                        <td class="py-2.5 text-right font-bold text-slate-900">${formatRp(getVisitGrandTotal(k))}</td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function bindDasborOutput() {
+      document.getElementById('backToFormBtn')?.addEventListener('click', () => navigateTo('formulir'));
+      document.getElementById('resetDemoBtn')?.addEventListener('click', resetDemoDB);
+      document.getElementById('dasborPoliFilter')?.addEventListener('change', (e) => {
+        state.dasborFilterPoli = e.target.value;
+        renderApp();
+      });
+      document.getElementById('dasborStatusFilter')?.addEventListener('change', (e) => {
+        state.dasborFilterStatus = e.target.value;
+        renderApp();
+      });
+
+      // Render Chart.js
+      if (typeof Chart !== 'undefined') {
+        if (chartPoliInstance) chartPoliInstance.destroy();
+        if (chartRevenueInstance) chartRevenueInstance.destroy();
+
+        const poliCounts = DB.POLI.map(p => DB.KUNJUNGAN.filter(k => {
+          const kp = getPoliByDoctor(k.ID_Dokter);
+          return kp && kp.Kode_Poli === p.Kode_Poli;
+        }).length);
+
+        const ctx1 = document.getElementById('chartPoli');
+        if (ctx1) {
+          chartPoliInstance = new Chart(ctx1, {
+            type: 'doughnut',
+            data: {
+              labels: DB.POLI.map(p => p.Nama_Poli),
+              datasets: [{
+                data: poliCounts,
+                backgroundColor: ['#0d9488', '#2563eb', '#f59e0b'],
+                borderWidth: 0
+              }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: { legend: { position: 'bottom' } }
+            }
+          });
+        }
+
+        const totalPeriksa = DB.KUNJUNGAN.reduce((s, k) => s + Number(k.Biaya_Periksa || 0), 0);
+        const totalObat = DB.KUNJUNGAN.reduce((s, k) => s + getVisitMedTotal(k.ID_Kunjungan), 0);
+
+        const ctx2 = document.getElementById('chartRevenue');
+        if (ctx2) {
+          chartRevenueInstance = new Chart(ctx2, {
+            type: 'bar',
+            data: {
+              labels: ['Biaya Jasa Periksa', 'Total Biaya Resep Obat'],
+              datasets: [{
+                label: 'Nominal (Rp)',
+                data: [totalPeriksa, totalObat],
+                backgroundColor: ['#0d9488', '#3b82f6'],
+                borderRadius: 8
+              }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: { legend: { display: false } },
+              scales: { y: { beginAtZero: true } }
+            }
+          });
+        }
+      }
+    }
+
+    // =========================================================================
+    // 10. MAIN RENDER LOOP
+    // =========================================================================
+    let lastRenderedPage = null;
+    function renderApp() {
+      renderHeader();
+      const main = document.getElementById('appMain');
+      const isPageChange = lastRenderedPage !== state.currentPage;
+      lastRenderedPage = state.currentPage;
+      main.classList.remove('fade-in');
+      if (isPageChange) {
+        void main.offsetWidth;
+        main.classList.add('fade-in');
+      }
+
+      if (state.currentPage === 'beranda') {
+        main.innerHTML = renderBeranda();
+        bindBeranda();
+      } else if (state.currentPage === 'autentikasi') {
+        main.innerHTML = renderAutentikasi();
+        bindAutentikasi();
+      } else if (state.currentPage === 'fitur') {
+        main.innerHTML = renderFiturInti();
+        bindFiturInti();
+      } else if (state.currentPage === 'formulir') {
+        main.innerHTML = renderFormulirInput();
+        bindFormulirInput();
+      } else if (state.currentPage === 'dasbor') {
+        main.innerHTML = renderDasborOutput();
+        bindDasborOutput();
+      }
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    // Wire top-level navigation
+    document.getElementById('brandBtn').addEventListener('click', () => navigateTo('beranda'));
+    document.querySelectorAll('.nav-step').forEach(btn => {
+      btn.addEventListener('click', () => navigateTo(btn.dataset.page));
+    });
+
+    // Boot
+    renderApp();
+  </script>
+</body>
+</html>
